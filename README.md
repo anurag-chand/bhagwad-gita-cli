@@ -9,13 +9,19 @@ A Python-based command-line interface to fetch and read verses from the Srimad B
 - Support for multiple **Translators** and **Commentators**.
 - Case-insensitive partial matching for author names.
 - List available authors for any specific verse.
+- **AI Summary**: Generate a concise summary and spiritual essence of any verse using NVIDIA NIM LLMs.
 
 ## Installation
 
 1. **Clone or download** this repository.
 2. **Install dependencies**:
    ```bash
-   pip install requests
+   pip install -r requirements.txt
+   ```
+3. **Setup Environment Variables**:
+   Copy `.env.example` to `.env` and add your NVIDIA NIM API Key.
+   ```bash
+   cp .env.example .env
    ```
 
 ## Usage
@@ -43,11 +49,17 @@ python src/gita.py <CHAPTER.VERSE> [OPTIONS]
   python src/gita.py 1.1 --list-authors
   ```
 
+- **Generate an AI summary** for a verse:
+  ```bash
+  python src/gita.py 2.47 --summary
+  ```
+
 ### Options
 
 - `CHAPTER.VERSE`: The chapter and verse number (e.g., `18.78`).
 - `-a, --author NAME`: Filter translation and commentary by author name. Supports partial matching.
 - `-l, --list-authors`: List all available translators and commentators for the verse.
+- `-s, --summary`: Generate an AI summary using NVIDIA NIM LLM.
 - `-h, --help`: Show the help message and exit.
 
 ## Data Source

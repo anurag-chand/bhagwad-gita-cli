@@ -9,6 +9,11 @@ import sys
 import argparse
 import requests
 import json
+import os
+from dotenv import load_dotenv
+
+# Load environment variables from .env file
+load_dotenv()
 
 BASE_URL = "https://raw.githubusercontent.com/anurag-chand/DharmicData/main/SrimadBhagvadGita/"
 
@@ -32,6 +37,47 @@ def find_verse(data, verse_num):
             return verse
     return None
 
+def generate_summary(verse_text, translation, commentary):
+    """Generates a summary using NVIDIA NIM LLM."""
+    api_key = os.getenv("NIM_API_KEY")
+    base_url = os.getenv("NIM_BASE_URL", "https://integrate.api.nvidia.com/v1")
+    model = os.getenv("NIM_MODEL", "meta/llama-3.1-8b-instruct")
+
+    if not api_key:
+        print("\nError: NIM_API_KEY not found. Please set it in your .env file to use the --summary feature.")
+        return None
+
+    headers = {
+        "Authorization": f"Bearer {api_key}",
+        "Content-Type": "application/json"
+    }
+
+    prompt = (
+        f"Provide a concise summary and spiritual essence of the following Bhagavad Gita verse.\n\n"
+        f"Verse (Sanskrit): {verse_text}\n"
+        f"Translation: {translation}\n"
+        f"Commentary: {commentary}\n\n"
+        f"Summary:"
+    )
+
+    payload = {
+        "model": model,
+        "messages": [
+            {"role": "system", "content": "You are a spiritual guide and expert on the Bhagavad Gita. Provide concise, profound summaries."},
+            {"role": "user", "content": prompt}
+        ],
+        "temperature": 0.5,
+        "max_tokens": 512
+    }
+
+    try:
+        response = requests.post(f"{base_url}/chat/completions", headers=headers, json=payload)
+        response.raise_for_status()
+        result = response.json()
+        return result['choices'][0]['message']['content'].strip()
+    except Exception as e:
+        return f"Error generating summary: {e}"
+
 def main():
     parser = argparse.ArgumentParser(
         prog="gita",
@@ -42,6 +88,7 @@ Examples:
   python gita.py 4.2                     # Fetch Chapter 4, Verse 2 (Default author)
   python gita.py 2.47 --author sivananda  # Fetch Verse 2.47 with Swami Sivananda's translation
   python gita.py 1.1 --list-authors      # See all available translators and commentators
+  python gita.py 2.47 --summary          # Generate AI summary for the verse
         """
     )
 
@@ -63,6 +110,12 @@ Examples:
         "-l", "--list-authors",
         action="store_true",
         help="Display all available translators and commentators for the requested verse."
+    )
+
+    parser.add_argument(
+        "-s", "--summary",
+        action="store_true",
+        help="Generate an AI summary of the verse using NVIDIA NIM LLM."
     )
 
     if len(sys.argv) == 1:
@@ -133,11 +186,21 @@ Examples:
     commentaries = verse_data.get("commentaries", {})
     comm_author = next((k for k in commentaries if author_query in k.lower()), None)
 
+    commentary_text = commentaries[comm_author].strip() if comm_author else "No commentary found."
     print(f"\n[ Commentary - {comm_author if comm_author else 'Not Found'} ]")
-    if comm_author:
-        print(commentaries[comm_author].strip())
-    else:
-        print(f"No commentary found matching '{args.author}'. Use --list-authors to see available options.")
+    print(commentary_text)
+
+    # Summary
+    if args.summary:
+        print("\n[ AI Summary ]")
+        print("Generating summary...")
+        summary = generate_summary(
+            verse_data.get("text", "").strip(),
+            translations[trans_author].strip() if trans_author else "No translation found.",
+            commentary_text
+        )
+        if summary:
+            print(summary)
 
     print(f"\n{border}\n")
 
